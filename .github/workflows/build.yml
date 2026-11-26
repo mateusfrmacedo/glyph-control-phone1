@@ -17,7 +17,7 @@ jobs:
       - uses: android-actions/setup-android@v3
       - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
-      - run: bash ./gradlew assembleDebug lintDebug --console=plain
+      - run: bash ./gradlew assembleDebug lintDebug testDebugUnitTest --console=plain
       - uses: actions/upload-artifact@v4
         with:
           name: Glyph-Control-Phone1
