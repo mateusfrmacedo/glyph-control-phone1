@@ -1,6 +1,6 @@
 # Glyph Control typography attribution
 
-This app bundles NDot 55 only, for display titles and controls. The original font copyright and metadata remain intact. Body text uses the Android system font. The app is independent and is not endorsed by Nothing.
+This app bundles NDot 55 only, for titles. The original font copyright and metadata remain intact. Tabs, buttons and body text use the Android system font. The app is independent and is not endorsed by Nothing.
 
 Binary source: https://github.com/spike0en/nothing_archive/blob/main/website/static/fonts/NDot-55.otf
 

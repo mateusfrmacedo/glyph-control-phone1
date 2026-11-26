@@ -1,6 +1,6 @@
 # Glyph Control — Nothing Phone (1)
 
-Controle da traseira por toque, efeitos de luz e reações a som, música e movimento. Interface em português, com a foto de referência dos LEDs apagados, recorte transparente e ícone fornecidos pelo proprietário deste projeto. Títulos, abas e botões usam NDot 55, a fonte pontilhada da Nothing; os textos explicativos mantêm a fonte do sistema para leitura. A fonte mantém seu copyright original, conforme FONT-NOTICE.md.
+Controle da traseira por toque, efeitos de luz e reações a som, música e movimento. Interface em português, com a foto de referência dos LEDs apagados, recorte transparente e ícone fornecidos pelo proprietário deste projeto. Somente os títulos usam NDot 55, a fonte pontilhada da Nothing. Abas, botões e demais textos usam a fonte padrão do Android para leitura. A fonte mantém seu copyright original, conforme FONT-NOTICE.md.
 
 ## Instalar a versão 2.0
 
