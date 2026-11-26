@@ -16,5 +16,6 @@
         <service android:name=".GlyphService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse|microphone|mediaProjection">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started Glyph LED controller: maintain selected light patterns and motion reactions while the activity is not visible; persistent notification with stop control." />
         </service>
+        <receiver android:name=".FlashAlarmReceiver" android:exported="false" />
     </application>
 </manifest>

@@ -37,7 +37,7 @@ public final class PhoneBackView extends View {
         setFocusable(true);
     }
     public void onRegion(IntConsumer listener){callback=listener;}
-    public void lights(int[] values){lights=values.clone();invalidate();}
+    public void lights(int[] values){if(java.util.Arrays.equals(lights,values))return;lights=values.clone();invalidate();}
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
         float h=Math.min(getHeight()-12f,(getWidth()-24f)*source.height()/source.width());

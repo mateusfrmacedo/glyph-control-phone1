@@ -47,7 +47,7 @@ public final class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(dp(20)+bars.left,bars.top,dp(20)+bars.right,Math.max(bars.bottom,insets.getInsets(WindowInsets.Type.ime()).bottom));return insets;});
         LinearLayout heading=row();root.addView(heading,new LinearLayout.LayoutParams(-1,dp(57)));
         TextView title=label("GLYPH / CONTROL",23,Color.WHITE);title.setTypeface(dotFont);heading.addView(title,new LinearLayout.LayoutParams(0,-1,1));
-        TextView version=label("PHONE (1)\n2.1.0",10,MUTED);version.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);heading.addView(version);
+        TextView version=label("PHONE (1)\n2.2.0",10,MUTED);version.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);heading.addView(version);
         status=label("Conectando…",12,MUTED);status.setMaxLines(2);root.addView(status,new LinearLayout.LayoutParams(-1,dp(37)));
         LinearLayout navigation=row();root.addView(navigation,new LinearLayout.LayoutParams(-1,dp(46)));
         String[] names={"CONTROLE","EFEITOS","CONFIGURAÇÕES"};
@@ -90,6 +90,10 @@ public final class MainActivity extends Activity {
         list.addView(label("Mantém uma notificação com botão Parar. Não continua após Forçar parada ou reiniciar o celular. O controle Glyph com tela apagada depende do Nothing OS e precisa ser testado no aparelho.",12,MUTED));
         list.addView(label("Efeitos, áudio e sensores ativos aumentam o consumo da bateria.",12,MUTED));
         keep.setOnCheckedChangeListener((v,checked)->prefs().edit().putBoolean("keep",checked).apply());
+        section(list,"ECONOMIA DE BATERIA");
+        Switch economy=switcher(list,"Modo econômico entre flashes",prefs().getBoolean("economy",true));
+        list.addView(label("Aplica-se aos flashes ocasionais. Pausa o processamento entre disparos e permite que o Android durma. Com a tela apagada, o disparo pode atrasar. Monitorar movimento mantém consumo adicional. Desative para priorizar a cadência dos intervalos.",12,MUTED));
+        economy.setOnCheckedChangeListener((view,enabled)->{if(service!=null)service.setEconomy(enabled);else prefs().edit().putBoolean("economy",enabled).apply();});
         section(list,"FLASHES OCASIONAIS");
         ambientEnabled=switcher(list,"Ativar flashes ocasionais",false);
         list.addView(label("Cada disparo sorteia um efeito entre os que você escolher. Configure o intervalo, o movimento ou os dois.",12,MUTED));
@@ -121,7 +125,7 @@ public final class MainActivity extends Activity {
         button(list,"RECONECTAR GLYPH",false,()->{if(service!=null)service.reconnect();});
         button(list,"AJUSTES DO ANDROID",false,()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))));
         list.addView(label("Música usa captura de áudio autorizada pelo Android; alguns players bloqueiam o acesso. A captura pode terminar ao bloquear a tela. Som ambiente usa o microfone e pode ouvir a música pelo alto-falante. Nenhum áudio é salvo ou enviado. Sem permissão de internet.",12,MUTED));
-        list.addView(label("Glyph Control 2.1.0 · Phone (1) · Android 14+\nÍcone e referência visual fornecidos por você. Projeto independente, sem vínculo com a Nothing.",11,MUTED));
+        list.addView(label("Glyph Control 2.2.0 · Phone (1) · Android 14+\nÍcone e referência visual fornecidos por você. Projeto independente, sem vínculo com a Nothing.",11,MUTED));
     }
     private String flashDescription(){
         return Integer.bitCount(prefs().getInt("flashZones",31))+" regiões · "+Integer.bitCount(prefs().getInt("flashPatterns",31))+" efeitos no sorteio\n"+
@@ -214,6 +218,7 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==18){if(result==RESULT_OK&&data!=null)dispatch(data,result);else{pending=null;toast("Captura de música não autorizada");}}}
     private void render(GlyphService.State value){
         current=value;status.setText(value.hardware());status.setTextColor(value.hardwareReady()?0xffa9d7ba:MUTED);
+        status.setVisibility(value.hardware().isBlank()?View.GONE:View.VISIBLE);
         footer.setText(value.note());phone.lights(value.frame());
         playing.setText(value.running()?"EM EXECUÇÃO · "+value.mode().title:"Escolha um efeito");
         updating=true;ambientEnabled.setChecked(value.running()&&value.mode()==EffectEngine.Mode.AMBIENT&&!value.previewOnly());

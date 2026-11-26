@@ -2,7 +2,7 @@
 
 Controle da traseira por toque, efeitos de luz e reações a som, música e movimento. Interface em português, com a foto de referência dos LEDs apagados, recorte transparente e ícone fornecidos pelo proprietário deste projeto. Somente os títulos usam NDot 55, a fonte pontilhada da Nothing. Abas, botões e demais textos usam a fonte padrão do Android para leitura. A fonte mantém seu copyright original, conforme FONT-NOTICE.md.
 
-## Instalar a versão 2.1
+## Instalar a versão 2.2
 
 [**Baixar o APK mais recente**](https://github.com/mateusfrmacedo/glyph-control-phone1/releases/latest). Instale sobre a versão anterior para atualizar. Requer Nothing Phone (1), Android 14+ e a liberação do SDK Glyph abaixo.
 
@@ -74,11 +74,27 @@ Exemplo: permita apenas arco e barra, marque Respirar e Percorrer luzes, defina 
 
 ## Continuar ao minimizar
 
-**Manter ativo ao minimizar** vem ativado. Um serviço em primeiro plano com notificação e botão **Parar** mantém o motor de efeitos independente da tela do aplicativo. Ele foi verificado no emulador ao ir para a tela inicial. Sensores e efeitos usam um bloqueio parcial de CPU enquanto ativos; isso aumenta o consumo da bateria.
+**Manter ativo ao minimizar** vem ativado. Um serviço em primeiro plano com notificação e botão **Parar** mantém o motor de efeitos independente da tela do aplicativo. Ele foi verificado no emulador ao ir para a tela inicial. Animações, áudio e detecção de movimento podem manter a CPU ativa e aumentar o consumo da bateria.
 
 O Android e o Nothing OS podem impor restrições adicionais. O SDK oficial documenta uma limitação de primeiro plano, e os relatos no repositório variam por versão do sistema. Portanto, **o controle físico Glyph com a tela apagada ainda exige teste no seu Phone (1)**. Um serviço em execução não comprova que o sistema aceitou os comandos para os LEDs. Forçar parada ou parar o serviço pelo Android encerra sua execução. Se desativar Manter ativo ao minimizar, sair da tela encerra efeitos e sensores.
 
 Para encerrar normalmente e apagar, use **Parar** no aplicativo ou na notificação.
+
+### Modo econômico entre flashes
+
+A opção fica em **Configurações → Economia de bateria** e vem ativada. Ela se aplica aos flashes ocasionais:
+
+- Entre disparos, o motor deixa de calcular quadros de luz. A sessão de iluminação é fechada enquanto as luzes estão apagadas.
+- Com o aplicativo visível, somente o contador é atualizado, uma vez por segundo. Ao minimizar, essa atualização também é suspensa.
+- Para disparos apenas por tempo, o app permite que a CPU durma e entrega a espera a um alarme aproximado do Android. Nenhuma permissão de alarme exato é solicitada.
+- Durante o flash ou o teste, a animação retoma a atualização normal; ao terminar, volta a esperar em economia.
+- Com movimento ativado, o app prefere um acelerômetro que desperte o aparelho. Se esse recurso não existir, mantém a CPU disponível para preservar a detecção, mas ainda elimina o cálculo de quadros durante a espera e reduz a frequência solicitada ao sensor. A economia, portanto, é maior usando apenas o intervalo.
+
+**Com a tela apagada, o Android pode atrasar o disparo**, especialmente durante suspensão e economia de bateria. Desative a opção para priorizar a cadência anterior; as restrições do sistema continuam valendo. O intervalo sorteado é preservado ao alternar essa opção, sem reiniciar o contador. Música, som e outras animações mantêm seu funcionamento anterior.
+
+Parar, desativar os flashes ou trocar de efeito cancela o alarme pendente. O alarme só atende um serviço já ativo: não reinicia efeitos que foram encerrados. A tela não exibe mensagem de sucesso da conexão SDK; avisos de indisponibilidade continuam aparecendo quando é preciso resolver algo.
+
+Os testes de lógica verificam a política de espera e animação. A economia real da bateria e o comportamento físico dos LEDs precisam ser medidos no Phone (1); não há percentual de economia estabelecido. Referência: [alarmes e atrasos permitidos pelo Android](https://developer.android.com/develop/background-work/services/alarms).
 
 ## Privacidade e permissões
 
