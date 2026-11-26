@@ -22,13 +22,13 @@ public final class MainActivity extends Activity {
     private boolean bound,updating;
     private GlyphService.State current;
     private PhoneBackView phone;
-    private TextView status,footer,playing;
+    private TextView status,footer,playing,flashSummary;
     private final FrameLayout[] pages=new FrameLayout[3];
     private final TextView[] tabs=new TextView[3];
     private final Map<EffectEngine.Mode,View> cards=new EnumMap<>(EffectEngine.Mode.class);
     private EffectEngine.Mode lastMode,pending;
     private int pendingMask,selectedTab;
-    private boolean lastRunning;
+    private boolean lastRunning,pendingTest;
     private SeekBar light,speed,gain;
     private Switch keep,ambientEnabled,timer,motion;
     private RadioGroup timing;
@@ -42,12 +42,12 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         dotFont=getResources().getFont(R.font.ndot55);
-        if(state!=null){selectedTab=state.getInt("tab",0);String value=state.getString("pending");if(value!=null)pending=EffectEngine.Mode.valueOf(value);pendingMask=state.getInt("mask");}
+        if(state!=null){selectedTab=state.getInt("tab",0);String value=state.getString("pending");if(value!=null)pending=EffectEngine.Mode.valueOf(value);pendingMask=state.getInt("mask");pendingTest=state.getBoolean("testFlash");}
         LinearLayout root=column();root.setBackgroundColor(BG);setContentView(root);
         root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(dp(20)+bars.left,bars.top,dp(20)+bars.right,Math.max(bars.bottom,insets.getInsets(WindowInsets.Type.ime()).bottom));return insets;});
         LinearLayout heading=row();root.addView(heading,new LinearLayout.LayoutParams(-1,dp(57)));
         TextView title=label("GLYPH / CONTROL",23,Color.WHITE);title.setTypeface(dotFont);heading.addView(title,new LinearLayout.LayoutParams(0,-1,1));
-        TextView version=label("PHONE (1)\n2.0.1",10,MUTED);version.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);heading.addView(version);
+        TextView version=label("PHONE (1)\n2.1.0",10,MUTED);version.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);heading.addView(version);
         status=label("Conectando…",12,MUTED);status.setMaxLines(2);root.addView(status,new LinearLayout.LayoutParams(-1,dp(37)));
         LinearLayout navigation=row();root.addView(navigation,new LinearLayout.LayoutParams(-1,dp(46)));
         String[] names={"CONTROLE","EFEITOS","CONFIGURAÇÕES"};
@@ -92,7 +92,7 @@ public final class MainActivity extends Activity {
         keep.setOnCheckedChangeListener((v,checked)->prefs().edit().putBoolean("keep",checked).apply());
         section(list,"FLASHES OCASIONAIS");
         ambientEnabled=switcher(list,"Ativar flashes ocasionais",false);
-        list.addView(label("Pequenas sequências aleatórias de luz. Escolha o intervalo, o movimento ou os dois.",12,MUTED));
+        list.addView(label("Cada disparo sorteia um efeito entre os que você escolher. Configure o intervalo, o movimento ou os dois.",12,MUTED));
         timer=switcher(list,"Disparar por intervalo",prefs().getBoolean("ambientTimer",true));
         timing=new RadioGroup(this);timing.setOrientation(RadioGroup.VERTICAL);
         RadioButton fixed=new RadioButton(this);fixed.setId(R.id.fixed_interval);fixed.setText("A cada X minutos");fixed.setTextColor(Color.WHITE);timing.addView(fixed);
@@ -102,6 +102,10 @@ public final class MainActivity extends Activity {
         timing.check(prefs().getBoolean("ambientRandom",false)?R.id.random_interval:R.id.fixed_interval);timing.setOnCheckedChangeListener((r,id)->timingFields());timingFields();
         motion=switcher(list,"Disparar ao mover / sacudir",prefs().getBoolean("ambientMotion",false));
         list.addView(label("Movimentos rápidos disparam um flash; há uma pausa de 5 segundos entre disparos por movimento. Intervalos aceitos: 1 a 1440 minutos.",12,MUTED));
+        flashSummary=label(flashDescription(),12,MUTED);list.addView(flashSummary);
+        button(list,"PERSONALIZAR FLASHES",false,this::customizeFlash);
+        button(list,"TESTAR FLASH AGORA",false,()->request(EffectEngine.Mode.AMBIENT,0,true));
+        list.addView(label("O teste usa as opções salvas e mostra a sequência na aba Controle. Se os flashes ocasionais estiverem ativos, o agendamento é mantido.",12,MUTED));
         button(list,"SALVAR CONFIGURAÇÕES",false,()->{hideKeyboard();if(saveAmbient()){if(ambientEnabled.isChecked())request(EffectEngine.Mode.AMBIENT,0);else toast("Configurações salvas");}});
         ambientEnabled.setOnCheckedChangeListener((v,checked)->{
             if(updating)return;
@@ -117,7 +121,47 @@ public final class MainActivity extends Activity {
         button(list,"RECONECTAR GLYPH",false,()->{if(service!=null)service.reconnect();});
         button(list,"AJUSTES DO ANDROID",false,()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))));
         list.addView(label("Música usa captura de áudio autorizada pelo Android; alguns players bloqueiam o acesso. A captura pode terminar ao bloquear a tela. Som ambiente usa o microfone e pode ouvir a música pelo alto-falante. Nenhum áudio é salvo ou enviado. Sem permissão de internet.",12,MUTED));
-        list.addView(label("Glyph Control 2.0.1 · Phone (1) · Android 14+\nÍcone e referência visual fornecidos por você. Projeto independente, sem vínculo com a Nothing.",11,MUTED));
+        list.addView(label("Glyph Control 2.1.0 · Phone (1) · Android 14+\nÍcone e referência visual fornecidos por você. Projeto independente, sem vínculo com a Nothing.",11,MUTED));
+    }
+    private String flashDescription(){
+        return Integer.bitCount(prefs().getInt("flashZones",31))+" regiões · "+Integer.bitCount(prefs().getInt("flashPatterns",31))+" efeitos no sorteio\n"+
+            prefs().getInt("flashCount",3)+" pulsos de "+prefs().getInt("flashPulse",600)+" ms · pausa "+prefs().getInt("flashPause",250)+" ms · brilho "+prefs().getInt("flashBrightness",75)+"%";
+    }
+    private void customizeFlash(){
+        hideKeyboard();
+        ScrollView scroll=new ScrollView(this);LinearLayout form=column();form.setPadding(dp(22),0,dp(22),dp(12));scroll.addView(form);
+        section(form,"REGIÕES PERMITIDAS");
+        String[] names={"Câmeras","Faixa diagonal","Arco central","Barra inferior","Ponto inferior"};
+        CheckBox[] regions=new CheckBox[5];
+        for(int i=0;i<5;i++)regions[i]=check(form,names[i],(prefs().getInt("flashZones",31)&(1<<i))!=0);
+        Switch random=switcher(form,"Sortear combinação de regiões",prefs().getBoolean("flashRandom",true));
+        form.addView(label("Ativado: cada disparo sorteia uma combinação entre as regiões permitidas. Desativado: usa todas as regiões marcadas.",12,MUTED));
+        section(form,"EFEITOS PARA SORTEAR");
+        CheckBox[] patterns=new CheckBox[5];
+        for(var item:FlashSequence.Pattern.values())patterns[item.ordinal()]=check(form,item.title,(prefs().getInt("flashPatterns",31)&(1<<item.ordinal()))!=0);
+        form.addView(label("O efeito é sorteado em cada disparo por tempo, movimento ou teste. Com duas ou mais opções, o ciclo ativo evita repetir o efeito anterior.",12,MUTED));
+        section(form,"SEQUÊNCIA E INTENSIDADE");
+        SeekBar duration=flashSlider(form,"Duração de cada pulso",100,2000,50,prefs().getInt("flashPulse",600)," ms");
+        SeekBar pause=flashSlider(form,"Pausa entre pulsos",100,2000,50,prefs().getInt("flashPause",250)," ms");
+        SeekBar count=flashSlider(form,"Quantidade de pulsos",1,10,1,prefs().getInt("flashCount",3),"");
+        SeekBar power=flashSlider(form,"Brilho dos flashes",1,100,1,prefs().getInt("flashBrightness",75),"%");
+        form.addView(label("O brilho dos flashes é independente dos outros efeitos. Use pulsos mais longos para ver o percurso das animações.",12,MUTED));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Personalizar flashes").setView(scroll).setNegativeButton("Cancelar",null).setPositiveButton("Salvar",null).create();
+        dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view->{
+            int zones=0,effects=0;for(int i=0;i<5;i++){if(regions[i].isChecked())zones|=1<<i;if(patterns[i].isChecked())effects|=1<<i;}
+            try{
+                FlashConfig config=new FlashConfig(zones,random.isChecked(),100+duration.getProgress()*50,100+pause.getProgress()*50,1+count.getProgress(),1+power.getProgress(),effects);
+                prefs().edit().putInt("flashZones",config.zones()).putBoolean("flashRandom",config.randomCombination()).putInt("flashPulse",config.pulseMillis()).putInt("flashPause",config.pauseMillis()).putInt("flashCount",config.pulses()).putInt("flashBrightness",config.brightness()).putInt("flashPatterns",config.patterns()).apply();
+                if(service!=null&&current!=null&&current.running()&&current.mode()==EffectEngine.Mode.AMBIENT)service.reloadFlashConfig();
+                flashSummary.setText(flashDescription());dialog.dismiss();toast("Opções dos flashes salvas");
+            }catch(IllegalArgumentException e){toast(e.getMessage());}
+        }));dialog.show();
+    }
+    private CheckBox check(LinearLayout form,String title,boolean value){CheckBox box=new CheckBox(this);box.setText(title);box.setTextColor(Color.WHITE);box.setTextSize(14);box.setChecked(value);box.setMinHeight(dp(44));form.addView(box);return box;}
+    private SeekBar flashSlider(LinearLayout form,String title,int min,int max,int step,int value,String unit){
+        TextView caption=label(title+": "+value+unit,13,MUTED);form.addView(caption);
+        SeekBar bar=new SeekBar(this);bar.setMax((max-min)/step);bar.setProgress((value-min)/step);bar.setContentDescription(title);form.addView(bar,new LinearLayout.LayoutParams(-1,dp(42)));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar seek,int progress,boolean user){caption.setText(title+": "+(min+progress*step)+unit);}public void onStartTrackingTouch(SeekBar seek){}public void onStopTrackingTouch(SeekBar seek){}});return bar;
     }
     private void timingFields(){boolean random=timing.getCheckedRadioButtonId()==R.id.random_interval;fixedFields.setVisibility(random?View.GONE:View.VISIBLE);randomFields.setVisibility(random?View.VISIBLE:View.GONE);}
     private boolean saveAmbient(){
@@ -134,8 +178,11 @@ public final class MainActivity extends Activity {
     }
     private void parameters(){if(updating||light==null||speed==null||gain==null)return;int brightness=light.getProgress(),period=3000-speed.getProgress();float sensitivity=.5f+gain.getProgress()/20f;if(service!=null)service.parameters(brightness,period,sensitivity);}
     private void request(EffectEngine.Mode mode,int mask){
+        request(mode,mask,false);
+    }
+    private void request(EffectEngine.Mode mode,int mask,boolean testFlash){
         if(service==null){toast("Aguarde a conexão do controle");return;}
-        pending=mode;pendingMask=mask;
+        pending=mode;pendingMask=mask;pendingTest=testFlash;
         ArrayList<String> permissions=new ArrayList<>();
         if((mode.input==1||mode.input==2)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)permissions.add(Manifest.permission.RECORD_AUDIO);
         if(!prefs().getBoolean("notificationAsked",false)&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){permissions.add(Manifest.permission.POST_NOTIFICATIONS);prefs().edit().putBoolean("notificationAsked",true).apply();}
@@ -153,9 +200,9 @@ public final class MainActivity extends Activity {
     }
     private void dispatch(Intent projection,int result){
         if(pending==null)return;
-        Intent command=new Intent(this,GlyphService.class).putExtra("mode",pending.name()).putExtra("mask",pendingMask);
+        Intent command=new Intent(this,GlyphService.class).putExtra("mode",pending.name()).putExtra("mask",pendingMask).putExtra("testFlash",pendingTest);
         if(projection!=null)command.putExtra("projection",projection).putExtra("result",result);
-        try{startForegroundService(command);}catch(RuntimeException e){toast("Não foi possível iniciar. Reabra o app e confira as permissões.");}
+        try{startForegroundService(command);if(pendingTest)tab(0);}catch(RuntimeException e){toast("Não foi possível iniciar. Reabra o app e confira as permissões.");}
         pending=null;
     }
     @Override public void onRequestPermissionsResult(int request,String[] names,int[] results){
@@ -169,7 +216,8 @@ public final class MainActivity extends Activity {
         current=value;status.setText(value.hardware());status.setTextColor(value.hardwareReady()?0xffa9d7ba:MUTED);
         footer.setText(value.note());phone.lights(value.frame());
         playing.setText(value.running()?"EM EXECUÇÃO · "+value.mode().title:"Escolha um efeito");
-        updating=true;ambientEnabled.setChecked(value.running()&&value.mode()==EffectEngine.Mode.AMBIENT);
+        updating=true;ambientEnabled.setChecked(value.running()&&value.mode()==EffectEngine.Mode.AMBIENT&&!value.previewOnly());
+        light.setEnabled(!(value.running()&&value.mode()==EffectEngine.Mode.AMBIENT));
         if(!light.isPressed()&&!speed.isPressed()&&!gain.isPressed()){light.setProgress(value.brightness());speed.setProgress(3000-value.period());gain.setProgress(Math.round((value.sensitivity()-.5f)*20));}updating=false;
         if(lastMode!=value.mode()||lastRunning!=value.running()){
             for(var entry:cards.entrySet()){boolean active=value.running()&&entry.getKey()==value.mode();entry.getValue().setBackground(shape(active?0xff2c1b1a:PANEL,active?ACCENT:0xff292c30));}
@@ -182,7 +230,7 @@ public final class MainActivity extends Activity {
         if(service!=null){service.listen(null);if(!prefs().getBoolean("keep",true))service.stopEverything("Controle pausado ao sair");}
         if(bound){unbindService(connection);bound=false;}service=null;super.onStop();
     }
-    @Override protected void onSaveInstanceState(Bundle state){state.putInt("tab",selectedTab);if(pending!=null)state.putString("pending",pending.name());state.putInt("mask",pendingMask);super.onSaveInstanceState(state);}
+    @Override protected void onSaveInstanceState(Bundle state){state.putInt("tab",selectedTab);if(pending!=null)state.putString("pending",pending.name());state.putInt("mask",pendingMask);state.putBoolean("testFlash",pendingTest);super.onSaveInstanceState(state);}
     private void help(){
         String command="adb shell settings put global nt_glyph_interface_debug_enable 1";
         new AlertDialog.Builder(this).setTitle("Liberar o Glyph").setMessage("No Phone (1) com Android 14+, ative a depuração USB e autorize o computador. Execute no terminal com ADB:\n\n"+command+"\n\nReabra este app ou toque em Reconectar Glyph. A autorização de teste expira em 48 horas; repita o comando quando necessário.\n\nO serviço mantém o controle ao minimizar, sujeito às restrições do Nothing OS. Use Parar para encerrar. Se o SDK não estiver conectado, a traseira mostra somente uma prévia visual.")

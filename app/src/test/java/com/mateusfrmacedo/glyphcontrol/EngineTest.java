@@ -7,7 +7,7 @@ import java.util.*;
 public class EngineTest {
     @Test public void allModesKeepHardwareValuesInRange(){
         EffectEngine engine=new EffectEngine();EffectEngine.Input input=new EffectEngine.Input();
-        input.level=.8f;input.low=.3f;input.mid=.5f;input.high=.9f;input.beat=1;input.shake=.9f;input.x=-8;input.y=8;input.flash=1;
+        input.level=.8f;input.low=.3f;input.mid=.5f;input.high=.9f;input.beat=1;input.shake=.9f;input.x=-8;input.y=8;
         for(var mode:EffectEngine.Mode.values())for(int t=0;t<30000;t+=73){
             int[] frame=engine.frame(mode,t,300,75,5,31,input);assertEquals(15,frame.length);
             for(int value:frame)assertTrue(mode+": "+value,value>=0&&value<=3071);
@@ -20,12 +20,6 @@ public class EngineTest {
     @Test public void silenceDoesNotLightAudioModes(){
         for(var mode:new EffectEngine.Mode[]{EffectEngine.Mode.MUSIC,EffectEngine.Mode.BEAT,EffectEngine.Mode.SOUND,EffectEngine.Mode.CLAP})
             assertArrayEquals(new int[15],new EffectEngine().frame(mode,100,1000,100,5,31,new EffectEngine.Input()));
-    }
-    @Test public void idleAmbientStaysDarkAndFlashChangesOverTime(){
-        EffectEngine engine=new EffectEngine();EffectEngine.Input in=new EffectEngine.Input();
-        assertArrayEquals(new int[15],engine.frame(EffectEngine.Mode.AMBIENT,0,1000,100,1,31,in));
-        in.flash=1;int[] a=engine.frame(EffectEngine.Mode.AMBIENT,100,1000,100,1,31,in),b=engine.frame(EffectEngine.Mode.AMBIENT,300,1000,100,1,31,in);
-        assertTrue(Arrays.stream(a).sum()>0);assertFalse(Arrays.equals(a,b));
     }
     @Test public void inclinationChangesTheBar(){
         EffectEngine.Input in=new EffectEngine.Input();in.y=-9.81f;

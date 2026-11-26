@@ -28,7 +28,7 @@ public final class EffectEngine {
         Mode(String t,String d,int i){title=t;description=d;input=i;}
     }
     public static final class Input {
-        public float level,low,mid,high,beat,x,y,z,shake,flash;
+        public float level,low,mid,high,beat,x,y,z,shake;
     }
     public int[] frame(Mode mode,long elapsed,int period,int brightness,float gain,int mask,Input input){
         int[] out=new int[15];
@@ -78,18 +78,12 @@ public final class EffectEngine {
                 else zone(out,input.y>0?3:2,strength);
                 out[6]=Math.abs(input.z)>8?1000:0;break;
             case SHAKE: all(out,level(input.shake,gain));break;
-            case AMBIENT:
-                if(input.flash>0){
-                    long t=elapsed/200;
-                    for(int i=0;i<15;i++)if(Math.floorMod(mix(t*31+i*739L),5)<2)out[i]=(int)(4095*input.flash);
-                    out[(int)(t%15)]=(int)(4095*input.flash);
-                }break;
+            case AMBIENT: break; // GlyphService uses FlashSequence for configurable bursts.
         }
         for(int i=0;i<15;i++)out[i]=(int)(out[i]*Math.max(0,Math.min(100,brightness))/100.0);
         return out;
     }
     private static float level(float value,float gain){return Math.max(0,Math.min(1,(value-.008f)*gain));}
-    private static long mix(long value){value^=value>>>16;value*=0x45d9f3bL;value^=value>>>16;return value;}
     private static void all(int[] out,float value){Arrays.fill(out,(int)(4095*Math.max(0,Math.min(1,value))));}
     private static void zone(int[] out,int zone,float value){for(int c:ZONES[zone])out[c]=(int)(4095*Math.max(0,Math.min(1,value)));}
 }

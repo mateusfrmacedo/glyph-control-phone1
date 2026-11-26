@@ -2,7 +2,7 @@
 
 Controle da traseira por toque, efeitos de luz e reações a som, música e movimento. Interface em português, com a foto de referência dos LEDs apagados, recorte transparente e ícone fornecidos pelo proprietário deste projeto. Somente os títulos usam NDot 55, a fonte pontilhada da Nothing. Abas, botões e demais textos usam a fonte padrão do Android para leitura. A fonte mantém seu copyright original, conforme FONT-NOTICE.md.
 
-## Instalar a versão 2.0
+## Instalar a versão 2.1
 
 [**Baixar o APK mais recente**](https://github.com/mateusfrmacedo/glyph-control-phone1/releases/latest). Instale sobre a versão anterior para atualizar. Requer Nothing Phone (1), Android 14+ e a liberação do SDK Glyph abaixo.
 
@@ -51,6 +51,26 @@ Ative **Flashes ocasionais**, com uma ou ambas as formas de disparo:
 Os intervalos aceitam números inteiros de **1 a 1440 minutos**. Toque em **Salvar configurações** após editar; se o modo já estiver ativo, o ciclo é reiniciado com os novos valores. O primeiro disparo por tempo acontece depois do intervalo escolhido. O movimento não altera o horário do próximo disparo por tempo. Desativar o modo cancela os disparos e apaga as luzes. As preferências ficam salvas; os efeitos não reiniciam automaticamente após Forçar parada, encerramento pelo sistema ou reinicialização do telefone.
 
 Esse é um modo próprio: ativar outro efeito substitui os flashes ocasionais.
+
+### Personalizar cada disparo
+
+Em **Configurações → Personalizar flashes**, escolha:
+
+- **Regiões permitidas:** câmeras, diagonal, arco central, barra inferior e ponto. Nenhum efeito usa as regiões desmarcadas.
+- **Combinação de regiões:** usar todas as marcadas ou sortear uma combinação não vazia em cada disparo.
+- **Efeitos para sortear:** piscar juntas, respirar, alternar luzes, percorrer luzes e preencher luzes. É necessário marcar pelo menos um.
+- **Duração de cada pulso:** 100 a 2000 ms.
+- **Pausa entre pulsos:** 100 a 2000 ms.
+- **Quantidade:** 1 a 10 pulsos por disparo.
+- **Brilho próprio:** 1 a 100%, independente do brilho dos outros efeitos.
+
+**O efeito também é sorteado a cada disparo**, tanto por tempo quanto por movimento. Enquanto o mesmo ciclo está ativo, duas ou mais opções evitam repetir o efeito anterior. A combinação sorteada de regiões permanece a mesma durante os pulsos desse disparo. A animação reinicia em cada pulso; use uma duração maior para ver melhor os percursos.
+
+Toque em **Salvar** no diálogo para guardar essas opções. As alterações valem para os próximos disparos e encerram uma sequência que estiver em andamento, sem reiniciar o contador do intervalo.
+
+**Testar flash agora** executa imediatamente uma sequência com as opções salvas e mostra a aba Controle. Se os flashes ocasionais já estiverem ativos, o agendamento continua; um disparo que vencer durante o teste aguarda o fim da sequência. Se estavam desativados, o teste termina apagando as luzes e encerrando o serviço. O teste substitui outro efeito que esteja ativo. O botão Parar também cancela o teste.
+
+Exemplo: permita apenas arco e barra, marque Respirar e Percorrer luzes, defina 2 pulsos de 1000 ms, pausa de 300 ms e brilho de 40%. A cada intervalo, o app sorteia um desses efeitos respeitando essas escolhas.
 
 ## Continuar ao minimizar
 

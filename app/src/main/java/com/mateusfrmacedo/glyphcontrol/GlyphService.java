@@ -36,10 +36,12 @@ public final class GlyphService extends Service implements SensorEventListener {
     private Listener listener;
     private AmbientConfig ambient;
     private final java.util.Random random=new java.util.Random();
-    private long nextFlash,flashUntil,lastFlash=-10000;
+    private long nextFlash,lastFlash=-10000;
+    private FlashSequence flashes;
+    private boolean previewOnly;
     public interface Listener {void onState(State state);}
     public record State(EffectEngine.Mode mode,boolean running,int mask,int[] frame,boolean hardwareReady,
-                        String hardware,String note,float audio,int brightness,int period,float sensitivity) {}
+                        String hardware,String note,float audio,int brightness,int period,float sensitivity,boolean previewOnly) {}
     public final class LocalBinder extends Binder {public GlyphService service(){return GlyphService.this;}}
     @Override public IBinder onBind(Intent intent){return binder;}
     @Override public void onCreate(){
@@ -87,14 +89,19 @@ public final class GlyphService extends Service implements SensorEventListener {
         if(intent==null||STOP.equals(intent.getAction())){stopEverything("Luzes e sensores desligados");return START_NOT_STICKY;}
         EffectEngine.Mode requested;
         try{requested=EffectEngine.Mode.valueOf(intent.getStringExtra("mode"));}catch(Exception e){stopEverything("Efeito inválido");return START_NOT_STICKY;}
+        boolean testFlash=requested==EffectEngine.Mode.AMBIENT&&intent.getBooleanExtra("testFlash",false);
+        if(testFlash&&running&&mode==EffectEngine.Mode.AMBIENT&&!previewOnly){
+            reloadFlashConfig();flashes.start(SystemClock.elapsedRealtime());handler.removeCallbacks(tick);handler.post(tick);return START_NOT_STICKY;
+        }
         cleanupInputs();handler.removeCallbacks(tick);
-        mode=requested;mask=intent.getIntExtra("mask",0)&31;
+        mode=requested;mask=intent.getIntExtra("mask",0)&31;previewOnly=testFlash;
         try{
             if(mode==EffectEngine.Mode.AMBIENT){
                 var settings=getSharedPreferences("settings",0);
                 ambient=new AmbientConfig(settings.getBoolean("ambientTimer",true),settings.getBoolean("ambientRandom",false),settings.getBoolean("ambientMotion",false),settings.getInt("ambientMinutes",5),settings.getInt("ambientMin",2),settings.getInt("ambientMax",15));
-                if(!ambient.timer()&&!ambient.motion())throw new IllegalStateException("Ative intervalo ou acelerômetro nas configurações");
-                nextFlash=SystemClock.elapsedRealtime()+ambient.nextDelay(random);flashUntil=0;lastFlash=-10000;
+                if(!previewOnly&&!ambient.timer()&&!ambient.motion())throw new IllegalStateException("Ative intervalo ou acelerômetro nas configurações");
+                nextFlash=SystemClock.elapsedRealtime()+ambient.nextDelay(random);lastFlash=-10000;
+                reloadFlashConfig();
             }
             int types=ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
             if(mode.input==1)types|=ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
@@ -113,13 +120,13 @@ public final class GlyphService extends Service implements SensorEventListener {
                 projection.registerCallback(projectionCallback,handler);
                 startAudio(projection);
             }
-            if(mode.input==3&&(mode!=EffectEngine.Mode.AMBIENT||ambient.motion())){
+            if(mode.input==3&&(mode!=EffectEngine.Mode.AMBIENT||!previewOnly&&ambient.motion())){
                 Sensor sensor=sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
                 if(sensor==null||!sensors.registerListener(this,sensor,SensorManager.SENSOR_DELAY_GAME))throw new IllegalStateException("Acelerômetro indisponível neste aparelho");
             }
             acquireWakeLock();openSession();
             note=mode==EffectEngine.Mode.MANUAL?"Toque em uma região para ligar ou desligar":mode.input==1?"Microfone ativo · áudio processado somente na memória":mode.input==2?"Áudio interno ativo · inicie a música em outro app":mode.input==3?"Mova ou incline o telefone": "Efeito em execução";
-            handler.post(tick);
+            if(previewOnly)flashes.start(SystemClock.elapsedRealtime());handler.post(tick);
         }catch(Exception e){stopEverything(e instanceof SecurityException?"Permissão negada. Autorize o áudio e tente novamente.":e.getMessage()==null?"Não foi possível iniciar o efeito":e.getMessage());}
         return START_NOT_STICKY;
     }
@@ -140,13 +147,15 @@ public final class GlyphService extends Service implements SensorEventListener {
             else if(now-lastSignal>7000)note=mode.input==2?"Sem áudio: inicie a música. Alguns apps bloqueiam a captura.":"Aguardando som · ajuste a sensibilidade se necessário";
         }
         if(mode==EffectEngine.Mode.AMBIENT){
-            if(ambient.timer()&&now>=nextFlash){flashUntil=now+1000;lastFlash=now;nextFlash=now+ambient.nextDelay(random);}
-            if(ambient.motion()&&input.shake>.3f&&now-lastFlash>5000){flashUntil=now+1000;lastFlash=now;}
-            input.flash=Math.max(0,Math.min(1,(flashUntil-now)/400f));
+            if(previewOnly&&!flashes.active(now)){stopEverything("Teste concluído · luzes apagadas");return;}
+            if(!previewOnly&&!flashes.active(now)){
+                if(ambient.timer()&&now>=nextFlash){flashes.start(now);lastFlash=now;nextFlash=now+ambient.nextDelay(random);}
+                else if(ambient.motion()&&input.shake>.3f&&now-lastFlash>5000){flashes.start(now);lastFlash=now;}
+            }
             long seconds=Math.max(0,(nextFlash-now+999)/1000);
-            note=(ambient.timer()?"Próximo flash em "+seconds/60+"min "+seconds%60+"s":"Sem disparo por tempo")+(ambient.motion()?" · movimento ativo":"");
+            note=previewOnly?"Testando: "+flashes.pattern().title:(flashes.active(now)?flashes.pattern().title+" · ":"")+(ambient.timer()?"Próximo flash em "+seconds/60+"min "+seconds%60+"s":"Sem disparo por tempo")+(ambient.motion()?" · movimento ativo":"");
         }
-        frame=engine.frame(mode,now-started,period,brightness,sensitivity,mask,input);
+        frame=mode==EffectEngine.Mode.AMBIENT?flashes.frame(now):engine.frame(mode,now-started,period,brightness,sensitivity,mask,input);
         input.shake*=.88f;
         if(session&&!Arrays.equals(frame,lastFrame)){
             try{
@@ -159,7 +168,7 @@ public final class GlyphService extends Service implements SensorEventListener {
                 lastFrame=frame.clone();
             }catch(RuntimeException e){closeSession();hardware="Falha no Glyph · reconecte nas configurações";}
         }
-        emit();handler.postDelayed(this,mode==EffectEngine.Mode.AMBIENT&&now>=flashUntil?200:50);
+        emit();handler.postDelayed(this,mode==EffectEngine.Mode.AMBIENT&&!flashes.active(now)?200:50);
     }};
     private Notification notification(){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
@@ -194,7 +203,12 @@ public final class GlyphService extends Service implements SensorEventListener {
         brightness=Math.max(0,Math.min(100,light));period=Math.max(300,Math.min(3000,duration));sensitivity=Math.max(.5f,Math.min(5,gain));
         getSharedPreferences("settings",0).edit().putInt("brightness",brightness).putInt("period",period).putFloat("sensitivity",sensitivity).apply();emit();
     }
-    public State state(){return new State(mode,running,mask,frame.clone(),session,hardware,note,levels.rms(),brightness,period,sensitivity);}
+    public void reloadFlashConfig(){
+        var settings=getSharedPreferences("settings",0);
+        var previous=flashes==null?null:flashes.pattern();
+        flashes=new FlashSequence(new FlashConfig(settings.getInt("flashZones",31),settings.getBoolean("flashRandom",true),settings.getInt("flashPulse",600),settings.getInt("flashPause",250),settings.getInt("flashCount",3),settings.getInt("flashBrightness",75),settings.getInt("flashPatterns",31)),random,previous);
+    }
+    public State state(){return new State(mode,running,mask,frame.clone(),session,hardware,note,levels.rms(),brightness,period,sensitivity,previewOnly);}
     public void listen(Listener value){listener=value;emit();}
     private void emit(){if(listener!=null)listener.onState(state());}
     @Override public void onSensorChanged(SensorEvent event){
