@@ -58,19 +58,19 @@ Em **Configurações → Personalizar flashes**, escolha:
 
 - **Regiões permitidas:** câmeras, diagonal, arco central, barra inferior e ponto. Nenhum efeito usa as regiões desmarcadas.
 - **Combinação de regiões:** usar todas as marcadas ou sortear uma combinação não vazia em cada disparo.
-- **Efeitos para sortear:** piscar juntas, respirar, alternar luzes, percorrer luzes e preencher luzes. É necessário marcar pelo menos um.
+- **Efeito fixo ou aleatório:** desative **Sortear efeito a cada disparo** para escolher um efeito que será repetido. Com o sorteio ativado, marque quais efeitos podem participar: piscar juntas, respirar, alternar luzes, percorrer luzes e preencher luzes. É necessário marcar pelo menos um.
 - **Duração de cada pulso:** 100 a 2000 ms.
 - **Pausa entre pulsos:** 100 a 2000 ms.
 - **Quantidade:** 1 a 10 pulsos por disparo.
 - **Brilho próprio:** 1 a 100%, independente do brilho dos outros efeitos.
 
-**O efeito também é sorteado a cada disparo**, tanto por tempo quanto por movimento. Enquanto o mesmo ciclo está ativo, duas ou mais opções evitam repetir o efeito anterior. A combinação sorteada de regiões permanece a mesma durante os pulsos desse disparo. A animação reinicia em cada pulso; use uma duração maior para ver melhor os percursos.
+**No modo aleatório, o efeito também é sorteado a cada disparo**, tanto por tempo quanto por movimento. Enquanto o mesmo ciclo está ativo, duas ou mais opções evitam repetir o efeito anterior. No modo fixo, o efeito escolhido é usado em todos os disparos e testes. A combinação sorteada de regiões permanece a mesma durante os pulsos desse disparo e é uma opção independente do sorteio de efeitos. A animação reinicia em cada pulso; use uma duração maior para ver melhor os percursos.
 
 Toque em **Salvar** no diálogo para guardar essas opções. As alterações valem para os próximos disparos e encerram uma sequência que estiver em andamento, sem reiniciar o contador do intervalo.
 
 **Testar flash agora** executa imediatamente uma sequência com as opções salvas e mostra a aba Controle. Se os flashes ocasionais já estiverem ativos, o agendamento continua; um disparo que vencer durante o teste aguarda o fim da sequência. Se estavam desativados, o teste termina apagando as luzes e encerrando o serviço. O teste substitui outro efeito que esteja ativo. O botão Parar também cancela o teste.
 
-Exemplo: permita apenas arco e barra, marque Respirar e Percorrer luzes, defina 2 pulsos de 1000 ms, pausa de 300 ms e brilho de 40%. A cada intervalo, o app sorteia um desses efeitos respeitando essas escolhas.
+Exemplo: permita apenas arco e barra, ative o sorteio de efeitos, marque Respirar e Percorrer luzes, defina 2 pulsos de 1000 ms, pausa de 300 ms e brilho de 40%. A cada intervalo, o app sorteia um desses efeitos respeitando essas escolhas.
 
 ## Continuar ao minimizar
 

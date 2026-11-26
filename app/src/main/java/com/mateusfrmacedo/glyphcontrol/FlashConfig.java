@@ -11,4 +11,12 @@ public record FlashConfig(int zones,boolean randomCombination,int pulseMillis,in
         if(patterns<1||patterns>31)throw new IllegalArgumentException("Selecione pelo menos um efeito para o sorteio");
     }
     public long durationMillis(){return (long)pulses*pulseMillis+(long)(pulses-1)*pauseMillis;}
+    public static int effectChoices(boolean randomEffect,int allowed,int fixed){
+        if(randomEffect){
+            if(allowed<1||allowed>31)throw new IllegalArgumentException("Selecione pelo menos um efeito para o sorteio");
+            return allowed;
+        }
+        if(fixed<0||fixed>=FlashSequence.Pattern.values().length)throw new IllegalArgumentException("Escolha um efeito válido");
+        return 1<<fixed;
+    }
 }

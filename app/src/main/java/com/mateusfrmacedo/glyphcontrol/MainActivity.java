@@ -96,7 +96,7 @@ public final class MainActivity extends Activity {
         economy.setOnCheckedChangeListener((view,enabled)->{if(service!=null)service.setEconomy(enabled);else prefs().edit().putBoolean("economy",enabled).apply();});
         section(list,"FLASHES OCASIONAIS");
         ambientEnabled=switcher(list,"Ativar flashes ocasionais",false);
-        list.addView(label("Cada disparo sorteia um efeito entre os que você escolher. Configure o intervalo, o movimento ou os dois.",12,MUTED));
+        list.addView(label("Use um efeito fixo ou sorteie um efeito a cada disparo. Configure o intervalo, o movimento ou os dois.",12,MUTED));
         timer=switcher(list,"Disparar por intervalo",prefs().getBoolean("ambientTimer",true));
         timing=new RadioGroup(this);timing.setOrientation(RadioGroup.VERTICAL);
         RadioButton fixed=new RadioButton(this);fixed.setId(R.id.fixed_interval);fixed.setText("A cada X minutos");fixed.setTextColor(Color.WHITE);timing.addView(fixed);
@@ -128,7 +128,8 @@ public final class MainActivity extends Activity {
         list.addView(label("Glyph Control 2.2.0 · Phone (1) · Android 14+\nÍcone e referência visual fornecidos por você. Projeto independente, sem vínculo com a Nothing.",11,MUTED));
     }
     private String flashDescription(){
-        return Integer.bitCount(prefs().getInt("flashZones",31))+" regiões · "+Integer.bitCount(prefs().getInt("flashPatterns",31))+" efeitos no sorteio\n"+
+        String effect=prefs().getBoolean("flashEffectRandom",true)?Integer.bitCount(prefs().getInt("flashPatterns",31))+" efeitos no sorteio":FlashSequence.Pattern.values()[prefs().getInt("flashFixedEffect",0)].title+" (fixo)";
+        return Integer.bitCount(prefs().getInt("flashZones",31))+" regiões · "+effect+"\n"+
             prefs().getInt("flashCount",3)+" pulsos de "+prefs().getInt("flashPulse",600)+" ms · pausa "+prefs().getInt("flashPause",250)+" ms · brilho "+prefs().getInt("flashBrightness",75)+"%";
     }
     private void customizeFlash(){
@@ -140,10 +141,21 @@ public final class MainActivity extends Activity {
         for(int i=0;i<5;i++)regions[i]=check(form,names[i],(prefs().getInt("flashZones",31)&(1<<i))!=0);
         Switch random=switcher(form,"Sortear combinação de regiões",prefs().getBoolean("flashRandom",true));
         form.addView(label("Ativado: cada disparo sorteia uma combinação entre as regiões permitidas. Desativado: usa todas as regiões marcadas.",12,MUTED));
-        section(form,"EFEITOS PARA SORTEAR");
+        section(form,"EFEITO DO FLASH");
+        Switch randomEffect=switcher(form,"Sortear efeito a cada disparo",prefs().getBoolean("flashEffectRandom",true));
+        form.addView(label("Desative o sorteio para usar sempre um efeito escolhido.",12,MUTED));
+        LinearLayout randomFields=column(),fixedFields=column();form.addView(randomFields);form.addView(fixedFields);
+        randomFields.addView(label("Efeitos permitidos no sorteio",13,MUTED));
         CheckBox[] patterns=new CheckBox[5];
-        for(var item:FlashSequence.Pattern.values())patterns[item.ordinal()]=check(form,item.title,(prefs().getInt("flashPatterns",31)&(1<<item.ordinal()))!=0);
-        form.addView(label("O efeito é sorteado em cada disparo por tempo, movimento ou teste. Com duas ou mais opções, o ciclo ativo evita repetir o efeito anterior.",12,MUTED));
+        for(var item:FlashSequence.Pattern.values())patterns[item.ordinal()]=check(randomFields,item.title,(prefs().getInt("flashPatterns",31)&(1<<item.ordinal()))!=0);
+        randomFields.addView(label("O efeito é sorteado em cada disparo por tempo, movimento ou teste. Com duas ou mais opções, o ciclo ativo evita repetir o efeito anterior.",12,MUTED));
+        fixedFields.addView(label("Efeito escolhido",13,MUTED));
+        Spinner fixedEffect=new Spinner(this);fixedEffect.setContentDescription("Efeito fixo");
+        String[] effectNames=Arrays.stream(FlashSequence.Pattern.values()).map(item->item.title).toArray(String[]::new);
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,effectNames);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);fixedEffect.setAdapter(adapter);
+        fixedEffect.setSelection(prefs().getInt("flashFixedEffect",0));fixedFields.addView(fixedEffect,new LinearLayout.LayoutParams(-1,dp(48)));
+        Runnable effectFields=()->{randomFields.setVisibility(randomEffect.isChecked()?View.VISIBLE:View.GONE);fixedFields.setVisibility(randomEffect.isChecked()?View.GONE:View.VISIBLE);};
+        randomEffect.setOnCheckedChangeListener((view,enabled)->effectFields.run());effectFields.run();
         section(form,"SEQUÊNCIA E INTENSIDADE");
         SeekBar duration=flashSlider(form,"Duração de cada pulso",100,2000,50,prefs().getInt("flashPulse",600)," ms");
         SeekBar pause=flashSlider(form,"Pausa entre pulsos",100,2000,50,prefs().getInt("flashPause",250)," ms");
@@ -154,8 +166,9 @@ public final class MainActivity extends Activity {
         dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view->{
             int zones=0,effects=0;for(int i=0;i<5;i++){if(regions[i].isChecked())zones|=1<<i;if(patterns[i].isChecked())effects|=1<<i;}
             try{
-                FlashConfig config=new FlashConfig(zones,random.isChecked(),100+duration.getProgress()*50,100+pause.getProgress()*50,1+count.getProgress(),1+power.getProgress(),effects);
-                prefs().edit().putInt("flashZones",config.zones()).putBoolean("flashRandom",config.randomCombination()).putInt("flashPulse",config.pulseMillis()).putInt("flashPause",config.pauseMillis()).putInt("flashCount",config.pulses()).putInt("flashBrightness",config.brightness()).putInt("flashPatterns",config.patterns()).apply();
+                int choices=FlashConfig.effectChoices(randomEffect.isChecked(),effects,fixedEffect.getSelectedItemPosition());
+                FlashConfig config=new FlashConfig(zones,random.isChecked(),100+duration.getProgress()*50,100+pause.getProgress()*50,1+count.getProgress(),1+power.getProgress(),choices);
+                prefs().edit().putInt("flashZones",config.zones()).putBoolean("flashRandom",config.randomCombination()).putInt("flashPulse",config.pulseMillis()).putInt("flashPause",config.pauseMillis()).putInt("flashCount",config.pulses()).putInt("flashBrightness",config.brightness()).putInt("flashPatterns",effects).putBoolean("flashEffectRandom",randomEffect.isChecked()).putInt("flashFixedEffect",fixedEffect.getSelectedItemPosition()).apply();
                 if(service!=null&&current!=null&&current.running()&&current.mode()==EffectEngine.Mode.AMBIENT)service.reloadFlashConfig();
                 flashSummary.setText(flashDescription());dialog.dismiss();toast("Opções dos flashes salvas");
             }catch(IllegalArgumentException e){toast(e.getMessage());}

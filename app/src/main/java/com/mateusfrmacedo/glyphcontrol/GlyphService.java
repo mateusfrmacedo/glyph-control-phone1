@@ -274,7 +274,8 @@ public final class GlyphService extends Service implements SensorEventListener {
     public void reloadFlashConfig(){
         var settings=getSharedPreferences("settings",0);
         var previous=flashes==null?null:flashes.pattern();
-        flashes=new FlashSequence(new FlashConfig(settings.getInt("flashZones",31),settings.getBoolean("flashRandom",true),settings.getInt("flashPulse",600),settings.getInt("flashPause",250),settings.getInt("flashCount",3),settings.getInt("flashBrightness",75),settings.getInt("flashPatterns",31)),random,previous);
+        int choices=FlashConfig.effectChoices(settings.getBoolean("flashEffectRandom",true),settings.getInt("flashPatterns",31),settings.getInt("flashFixedEffect",0));
+        flashes=new FlashSequence(new FlashConfig(settings.getInt("flashZones",31),settings.getBoolean("flashRandom",true),settings.getInt("flashPulse",600),settings.getInt("flashPause",250),settings.getInt("flashCount",3),settings.getInt("flashBrightness",75),choices),random,previous);
         if(running&&mode==EffectEngine.Mode.AMBIENT&&!previewOnly)wakeForWork();
     }
     public State state(){return new State(mode,running,mask,frame.clone(),session,hardware,note,levels.rms(),brightness,period,sensitivity,previewOnly);}

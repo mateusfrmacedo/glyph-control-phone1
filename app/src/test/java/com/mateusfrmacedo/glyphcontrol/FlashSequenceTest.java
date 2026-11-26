@@ -5,6 +5,14 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class FlashSequenceTest {
+    @Test public void fixedChoiceUsesOnlySelectedEffectEvenWithAllRandomOptionsEnabled(){
+        for(int effect=0;effect<5;effect++)assertEquals(1<<effect,FlashConfig.effectChoices(false,31,effect));
+    }
+    @Test public void fixedChoiceWorksWithoutAnyRandomOptionsSelected(){assertEquals(4,FlashConfig.effectChoices(false,0,2));}
+    @Test public void randomChoicePreservesItsListAndRejectsEmptyList(){
+        assertEquals(21,FlashConfig.effectChoices(true,21,3));
+        try{FlashConfig.effectChoices(true,0,0);fail("Empty random list accepted");}catch(IllegalArgumentException expected){}
+    }
     @Test public void pulsesHaveExactOnOffBoundariesAndFinishDark(){
         FlashConfig cfg=new FlashConfig(1,false,300,250,3,40,1);
         FlashSequence seq=new FlashSequence(cfg,new Random(1));
